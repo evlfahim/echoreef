@@ -75,3 +75,26 @@ describe('offline summary event window', () => {
     expect(summary.events.every(e => e.message !== 'old')).toBe(true)
   })
 })
+
+describe('offline summary event window regression', () => {
+  it('includes every event generated in the window even when state.events is capped at 100', () => {
+    const s = createGame(42)
+    const { summary } = applyOffline(s, 9 * 3600)
+    // window must contain events from both early and late parts of the period
+    const times = summary.events.map(e => e.t)
+    expect(times.length).toBeGreaterThan(100)
+    expect(Math.min(...times)).toBeLessThan(s.time + 3600)
+    expect(Math.max(...times)).toBeGreaterThan(s.time + 3600 * 7)
+  })
+
+  it('has no duplicate or out-of-window events', () => {
+    const s = createGame(13)
+    const { summary } = applyOffline(s, 4 * 3600)
+    const keys = summary.events.map(e => `${e.t}|${e.kind}|${e.message}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const ev of summary.events) {
+      expect(ev.t).toBeGreaterThan(s.time)
+      expect(ev.t).toBeLessThanOrEqual(s.time + summary.timeAdvanced)
+    }
+  })
+})

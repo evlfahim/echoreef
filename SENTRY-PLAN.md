@@ -43,4 +43,4 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 13. Fix README plugin example to match actual upgradeCost(def, level) signature (or make upgradeCost accept (state, id))
 - [x] 14. Make offline summary capture events generated during the offline window explicitly (e.g., record events with timestamps and filter by elapsed window) instead of relying on a capped event slice
 - [x] 15. Add port fallback or clearer error handling for dev/preview server port conflicts
-- [ ] 16. Add a regression test for the offline summary event window and upgradeCost signature
+- [x] 16. Add a regression test for the offline summary event window and upgradeCost signature

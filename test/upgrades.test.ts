@@ -80,3 +80,25 @@ describe('upgrades', () => {
     expect(state.resources.plankton).toBeGreaterThan(g.resources.plankton)
   })
 })
+
+describe('upgradeCost signature regression', () => {
+  it('accepts (def, level) and returns the same value as (state, id) at matching level', () => {
+    const def = UPGRADES[0]
+    const g = createGame(1)
+    g.upgrades['coral-growth'] = 3
+    expect(upgradeCost(def, 3)).toBe(upgradeCost(g, 'coral-growth'))
+    expect(upgradeCost(def, 3)).toBe(Math.round(def.baseCost * Math.pow(1.6, 3)))
+  })
+
+  it('accepts (state, id) and uses the current level from state', () => {
+    const g = createGame(1)
+    expect(upgradeCost(g, 'coral-growth')).toBe(upgradeCost(UPGRADES[0], 0))
+    g.upgrades['coral-growth'] = 2
+    expect(upgradeCost(g, 'coral-growth')).toBe(upgradeCost(UPGRADES[0], 2))
+  })
+
+  it('returns NaN for unknown id in (state, id) form', () => {
+    const g = createGame(1)
+    expect(Number.isNaN(upgradeCost(g, 'nope' as any))).toBe(true)
+  })
+})
