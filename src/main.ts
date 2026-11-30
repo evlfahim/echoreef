@@ -2,7 +2,8 @@ import './style.css'
 import {
   createGame, tick, repelCurrent, braceShelters, upgrade, UPGRADES, upgradeCost,
   totalStress, healthStatus, tideWindow, growthRates, applyOffline,
-  serializeGame, loadGame, type GameState, type OfflineSummary,
+  serializeGame, loadGame, HELP_TOPICS, clearEvents,
+  type GameState, type OfflineSummary,
 } from './core/index'
 
 const SAVE_KEY = 'echoreef-save-v1'
@@ -33,21 +34,24 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
   <header class="topbar">
     <h1>EchoReef</h1>
-    <div class="clock" id="clock">0:00</div>
+    <div class="topbar-right">
+      <button id="btn-help" class="btn btn-small" aria-haspopup="dialog">? Help</button>
+      <div class="clock" id="clock">0:00</div>
+    </div>
   </header>
   <main class="layout">
     <section class="panel" id="reef-panel">
       <canvas id="reef-canvas" width="640" height="360" aria-label="Reef visualization"></canvas>
       <div class="status-row">
-        <div class="status-item"><span class="label">Tide</span><span id="tide-phase">low</span></div>
-        <div class="status-item"><span class="label">Window</span><span id="tide-window">calm</span></div>
-        <div class="status-item"><span class="label">Current</span><span id="current-status">calm</span></div>
-        <div class="status-item"><span class="label">Stress</span><span id="stress-val">0</span></div>
+        <div class="status-item" title="Tide phase: low, high or surge"><span class="label">Tide</span><span id="tide-phase">low</span></div>
+        <div class="status-item" title="Harvest window at high tide, brace window at surge"><span class="label">Window</span><span id="tide-window">calm</span></div>
+        <div class="status-item" title="Active current surge strength"><span class="label">Current</span><span id="current-status">calm</span></div>
+        <div class="status-item" title="Total stress (environmental + current)"><span class="label">Stress</span><span id="stress-val">0</span></div>
       </div>
     </section>
     <section class="panel" id="vitals-panel">
       <h2>Reef Health</h2>
-      <div class="health-bar"><div id="health-fill" class="health-fill"></div></div>
+      <div class="health-bar" title="Reef health: drains under stress/surge, regenerates when calm"><div id="health-fill" class="health-fill"></div></div>
       <div class="health-meta"><span id="health-val">100</span><span id="health-status">thriving</span></div>
       <h2>Resources</h2>
       <ul class="res-list" id="res-list"></ul>
@@ -65,6 +69,13 @@ app.innerHTML = `
     <h2>Event Log</h2>
     <ul id="event-log" class="event-log" aria-live="polite"></ul>
   </section>
+  <div id="help-modal" class="modal hidden" role="dialog" aria-label="Help">
+    <div class="modal-card help-card">
+      <h2>Help</h2>
+      <div id="help-body"></div>
+      <button id="help-close" class="btn">Close</button>
+    </div>
+  </div>
   <div id="offline-modal" class="modal hidden" role="dialog" aria-label="Offline progress">
     <div class="modal-card">
       <h2>While you were away</h2>
@@ -180,6 +191,7 @@ function render() {
   el('health-fill').style.background = hp > 60 ? '#3ddc84' : hp > 25 ? '#ffc857' : '#ff5d5d'
   el('health-val').textContent = hp.toFixed(0)
   el('health-status').textContent = healthStatus(hp)
+  el('health-status').title = 'Health band: critical <=25, low <=60, stable <=85, thriving >85'
 
   const rates = growthRates(game)
   const resList = el('res-list')
@@ -193,6 +205,8 @@ function render() {
   for (const [name, val, rate] of res) {
     const li = document.createElement('li')
     li.innerHTML = `<span class="res-name">${name}</span><span class="res-val">${fmt(val)}</span><span class="res-rate">+${rate.toFixed(2)}/s</span>`
+    const tip = HELP_TOPICS.find(t => t.id === name.toLowerCase())
+    if (tip) li.title = tip.body
     resList.appendChild(li)
   }
   el('total-earned').textContent = fmt(game.totalEarned)
@@ -267,6 +281,16 @@ function save() {
 }
 setInterval(save, 5000)
 window.addEventListener('beforeunload', save)
+
+// --- Help modal ---
+const helpBody = el('help-body')
+helpBody.innerHTML = HELP_TOPICS.map(t => `<h3>${t.title}</h3><p>${t.body}</p>`).join('')
+el<HTMLButtonElement>('btn-help').addEventListener('click', () => el('help-modal').classList.remove('hidden'))
+el<HTMLButtonElement>('help-close').addEventListener('click', () => el('help-modal').classList.add('hidden'))
+el('help-modal').addEventListener('click', (e) => { if (e.target === el('help-modal')) el('help-modal').classList.add('hidden') })
+
+// --- Clear event log ---
+el<HTMLButtonElement>('btn-clear-log').addEventListener('click', () => { game = clearEvents(game); render() })
 
 // --- Offline modal ---
 if (offline && offline.timeAdvanced > 1) {

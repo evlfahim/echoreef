@@ -38,3 +38,10 @@ h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color
 .modal-card { background: #0b2a37; border: 1px solid #1f6b7d; border-radius: 12px; padding: 20px; max-width: 380px; }
 .modal-card ul { padding-left: 18px; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.btn-small { display: inline-block; width: auto; padding: 4px 10px; font-size: 0.75rem; margin: 0; }
+#log-panel h2 { display: flex; justify-content: space-between; align-items: center; }
+.help-card { max-width: 520px; max-height: 80vh; overflow-y: auto; }
+.help-card h3 { margin: 12px 0 4px; font-size: 0.85rem; color: #9ff5e8; text-transform: none; letter-spacing: 0; }
+.help-card p { margin: 0; font-size: 0.8rem; color: #b8e0d8; }
+.event-log li { cursor: default; }

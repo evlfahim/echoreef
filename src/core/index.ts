@@ -472,3 +472,33 @@ export function loadGame(json: string): LoadResult {
 export function saveAndLoad(state: GameState): LoadResult {
   return loadGame(serializeGame(state))
 }
+
+// --- Help / tooltips (step 9) ---
+
+export interface HelpTopic {
+  id: string
+  title: string
+  body: string
+}
+
+export const HELP_TOPICS: HelpTopic[] = [
+  { id: 'coral', title: 'Coral', body: 'Primary currency. Grows passively; spent on upgrades. Growth scales with health, tide and stress.' },
+  { id: 'algae', title: 'Algae', body: 'Used to brace shelters during surges. Grows passively.' },
+  { id: 'plankton', title: 'Plankton', body: 'Used to repel currents. Grows passively.' },
+  { id: 'shelters', title: 'Shelters', body: 'Structural resource. Grows slowly; visualized in the reef view.' },
+  { id: 'health', title: 'Reef Health', body: 'Drains under stress and surges, regenerates when calm. 0 = critical.' },
+  { id: 'tide', title: 'Tide', body: 'Cycles low -> high -> surge. High tide is the harvest window; surge is the brace window.' },
+  { id: 'current', title: 'Current', body: 'Random surges during high/surge tides. Repel with plankton to reduce strength and stress.' },
+  { id: 'stress', title: 'Stress', body: 'Environmental (heat/salinity) plus current-driven. High stress slows growth and drains health.' },
+  { id: 'upgrades', title: 'Upgrades', body: 'Permanent bonuses purchased with coral. Bonuses are recomputed from levels.' },
+  { id: 'offline', title: 'Offline Progress', body: 'Catch-up while away, capped at 8 hours, with an explicit summary.' },
+]
+
+export function getHelpTopic(id: string): HelpTopic | undefined {
+  return HELP_TOPICS.find(t => t.id === id)
+}
+
+// Clear the event log (keeps state otherwise intact)
+export function clearEvents(prev: GameState): GameState {
+  return { ...prev, events: [] }
+}
