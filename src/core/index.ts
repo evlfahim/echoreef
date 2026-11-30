@@ -131,8 +131,9 @@ export function tick(prev: GameState, dt: number): TickResult {
   }
 
   // Health: drains under stress/surge, recovers when calm
-  const drain = state.stress * 0.01 + (state.tide.phase === 'surge' ? 0.6 : 0)
-  const regen = state.stress < 20 && !state.current.active ? 1.2 : 0
+  const effStress = totalStress(state)
+  const drain = effStress * 0.01 + (state.tide.phase === 'surge' ? 0.6 : 0)
+  const regen = effStress < 20 && !state.current.active ? 1.2 : 0
   state.health = Math.max(0, Math.min(100, state.health - drain * dt + regen * dt))
 
   // Passive growth
@@ -179,7 +180,7 @@ export function stressMultiplier(stress: number): number {
 }
 
 export function growthMultiplier(state: GameState): number {
-  return healthMultiplier(state.health) * tideMultiplier(state.tide.phase) * stressMultiplier(state.stress)
+  return healthMultiplier(state.health) * tideMultiplier(state.tide.phase) * stressMultiplier(totalStress(state))
 }
 
 export function growthRates(state: GameState): GrowthRates {
@@ -199,4 +200,58 @@ export function applyGrowth(state: GameState, dt: number): void {
   state.resources.plankton += rates.plankton * dt
   state.resources.shelters += rates.shelters * dt
   state.totalEarned += (rates.coral + rates.algae + rates.plankton + rates.shelters) * dt
+}
+
+// --- Survival pressure (step 4) ---
+
+// Tide window: 'high' tide is the harvest/repel window
+export function tideWindow(phase: TideEvent['phase']): 'harvest' | 'brace' | 'calm' {
+  return phase === 'high' ? 'harvest' : phase === 'surge' ? 'brace' : 'calm'
+}
+
+// Environmental stress: heat/salinity spikes during surge, mild during high
+export function environmentalStress(state: GameState): number {
+  if (state.tide.phase === 'surge') return 12
+  if (state.tide.phase === 'high') return 4
+  return 0
+}
+
+// Total stress = environmental + current-driven
+export function totalStress(state: GameState): number {
+  return Math.min(100, state.stress + environmentalStress(state))
+}
+
+// Health status band
+export function healthStatus(health: number): 'critical' | 'low' | 'stable' | 'thriving' {
+  if (health <= 25) return 'critical'
+  if (health <= 60) return 'low'
+  if (health <= 85) return 'stable'
+  return 'thriving'
+}
+
+// Repel an active current: costs plankton, reduces strength and stress
+export function repelCurrent(prev: GameState): { state: GameState; ok: boolean; reason?: string } {
+  if (!prev.current.active) return { state: prev, ok: false, reason: 'no-current' }
+  const cost = 5
+  if (prev.resources.plankton < cost) return { state: prev, ok: false, reason: 'not-enough-plankton' }
+  const state: GameState = { ...prev, resources: { ...prev.resources }, current: { ...prev.current }, events: [...prev.events] }
+  state.resources.plankton -= cost
+  state.current.strength *= 0.4
+  state.stress = Math.max(0, state.stress - 15)
+  const ev = { t: state.time, kind: 'info' as const, message: 'Current repelled!' }
+  state.events.push(ev)
+  return { state, ok: true }
+}
+
+// Brace shelters during surge: costs algae, reduces health drain
+export function braceShelters(prev: GameState): { state: GameState; ok: boolean; reason?: string } {
+  if (prev.tide.phase !== 'surge') return { state: prev, ok: false, reason: 'not-surge' }
+  const cost = 8
+  if (prev.resources.algae < cost) return { state: prev, ok: false, reason: 'not-enough-algae' }
+  const state: GameState = { ...prev, resources: { ...prev.resources }, events: [...prev.events] }
+  state.resources.algae -= cost
+  state.health = Math.min(100, state.health + 5)
+  const ev = { t: state.time, kind: 'info' as const, message: 'Shelters braced!' }
+  state.events.push(ev)
+  return { state, ok: true }
 }
