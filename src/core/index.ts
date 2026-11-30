@@ -375,3 +375,100 @@ export function applyOffline(prev: GameState, elapsed: number, capSeconds = OFFL
   }
   return { state, summary }
 }
+
+// --- Save/load with schema validation (step 7) ---
+
+export const SAVE_VERSION = 1
+
+export interface SaveEnvelope {
+  saveVersion: number
+  gameVersion: string
+  state: GameState
+}
+
+export interface LoadResult {
+  ok: boolean
+  state?: GameState
+  error?: string
+}
+
+export function serializeGame(state: GameState): string {
+  const envelope: SaveEnvelope = { saveVersion: SAVE_VERSION, gameVersion: state.version, state }
+  return JSON.stringify(envelope)
+}
+
+function isFiniteNumber(n: unknown): n is number {
+  return typeof n === 'number' && Number.isFinite(n)
+}
+
+function isValidResources(r: unknown): r is ReefResources {
+  if (typeof r !== 'object' || r === null) return false
+  const o = r as Record<string, unknown>
+  return isFiniteNumber(o.coral) && isFiniteNumber(o.algae) && isFiniteNumber(o.plankton) && isFiniteNumber(o.shelters)
+    && o.coral >= 0 && o.algae >= 0 && o.plankton >= 0 && o.shelters >= 0
+}
+
+function isValidEvents(e: unknown): e is GameEvent[] {
+  if (!Array.isArray(e)) return false
+  return e.every(ev => {
+    if (typeof ev !== 'object' || ev === null) return false
+    const o = ev as Record<string, unknown>
+    return isFiniteNumber(o.t) && (o.kind === 'info' || o.kind === 'warning' || o.kind === 'danger') && typeof o.message === 'string'
+  })
+}
+
+function isValidUpgrades(u: unknown): u is Record<string, number> {
+  if (typeof u !== 'object' || u === null || Array.isArray(u)) return false
+  return Object.entries(u as Record<string, unknown>).every(([k, v]) => {
+    if (typeof k !== 'string' || k.length === 0) return false
+    return isFiniteNumber(v) && v >= 0 && v <= 1000
+  })
+}
+
+// Validate a parsed state object; returns an error message or null if valid.
+export function validateState(s: unknown): string | null {
+  if (typeof s !== 'object' || s === null || Array.isArray(s)) return 'state is not an object'
+  const o = s as Record<string, unknown>
+  if (typeof o.version !== 'string') return 'missing version'
+  if (o.version !== ECHOREEF_VERSION) return `unsupported game version: ${o.version}`
+  if (!isFiniteNumber(o.time) || o.time < 0) return 'invalid time'
+  if (!isFiniteNumber(o.seed)) return 'invalid seed'
+  if (!isFiniteNumber(o.rngState)) return 'invalid rngState'
+  if (!isValidResources(o.resources)) return 'invalid resources'
+  if (!isFiniteNumber(o.health) || o.health < 0 || o.health > 100) return 'invalid health'
+  const cur = o.current as Record<string, unknown> | undefined
+  if (typeof cur !== 'object' || cur === null) return 'invalid current'
+  if (typeof cur.active !== 'boolean') return 'invalid current.active'
+  if (!isFiniteNumber(cur.strength) || cur.strength < 0) return 'invalid current.strength'
+  if (!isFiniteNumber(cur.remaining) || cur.remaining < 0) return 'invalid current.remaining'
+  const tide = o.tide as Record<string, unknown> | undefined
+  if (typeof tide !== 'object' || tide === null) return 'invalid tide'
+  if (tide.phase !== 'low' && tide.phase !== 'high' && tide.phase !== 'surge') return 'invalid tide.phase'
+  if (!isFiniteNumber(tide.remaining) || tide.remaining < 0) return 'invalid tide.remaining'
+  if (!isFiniteNumber(o.stress) || o.stress < 0 || o.stress > 100) return 'invalid stress'
+  if (!isValidEvents(o.events)) return 'invalid events'
+  if (!isFiniteNumber(o.totalEarned) || o.totalEarned < 0) return 'invalid totalEarned'
+  if (!isValidUpgrades(o.upgrades)) return 'invalid upgrades'
+  return null
+}
+
+// Load and validate a saved game from its JSON string.
+export function loadGame(json: string): LoadResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    return { ok: false, error: 'not valid JSON' }
+  }
+  if (typeof parsed !== 'object' || parsed === null) return { ok: false, error: 'save is not an object' }
+  const env = parsed as Record<string, unknown>
+  if (env.saveVersion !== SAVE_VERSION) return { ok: false, error: `unsupported save version: ${String(env.saveVersion)}` }
+  const err = validateState(env.state)
+  if (err) return { ok: false, error: err }
+  return { ok: true, state: env.state as GameState }
+}
+
+// Convenience: round-trip check
+export function saveAndLoad(state: GameState): LoadResult {
+  return loadGame(serializeGame(state))
+}

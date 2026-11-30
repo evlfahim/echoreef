@@ -34,7 +34,7 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 4. Add survival pressure: currents, tides, stress, and reef health with tests
 - [x] 5. Add upgrades/research and recompute permanent bonuses from levels with tests
 - [x] 6. Add offline progress with cap and summary with tests
-- [ ] 7. Add save/load schema validation and corrupt-save rejection with tests
+- [x] 7. Add save/load schema validation and corrupt-save rejection with tests
 - [ ] 8. Build DOM HUD and canvas reef view; npm run build
 - [ ] 9. Add help/tooltips and event log; npm test
 - [ ] 10. Add seeded balance scenarios and regression checks; npm test
