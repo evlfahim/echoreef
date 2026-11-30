@@ -135,6 +135,9 @@ export function tick(prev: GameState, dt: number): TickResult {
   const regen = state.stress < 20 && !state.current.active ? 1.2 : 0
   state.health = Math.max(0, Math.min(100, state.health - drain * dt + regen * dt))
 
+  // Passive growth
+  applyGrowth(state, dt)
+
   if (state.health <= 0) {
     const ev = { t: state.time, kind: 'danger' as const, message: 'Reef critical!' }
     newEvents.push(ev)
@@ -143,4 +146,57 @@ export function tick(prev: GameState, dt: number): TickResult {
   }
 
   return { state, events: newEvents }
+}
+
+// --- Passive growth rules ---
+export interface GrowthRates {
+  coral: number
+  algae: number
+  plankton: number
+  shelters: number
+}
+
+export const BASE_GROWTH: GrowthRates = {
+  coral: 0.35,
+  algae: 0.55,
+  plankton: 0.8,
+  shelters: 0.05,
+}
+
+// Health-scaled growth multiplier (0.25 at 0 health, 1.0 at 100)
+export function healthMultiplier(health: number): number {
+  return 0.25 + 0.75 * Math.max(0, Math.min(100, health)) / 100
+}
+
+// Tide modifier: low = 1.0, high = 1.25, surge = 0.6
+export function tideMultiplier(phase: TideEvent['phase']): number {
+  return phase === 'high' ? 1.25 : phase === 'surge' ? 0.6 : 1.0
+}
+
+// Stress penalty: 1.0 at 0 stress, down to 0.5 at 100 stress
+export function stressMultiplier(stress: number): number {
+  return 1 - 0.5 * Math.max(0, Math.min(100, stress)) / 100
+}
+
+export function growthMultiplier(state: GameState): number {
+  return healthMultiplier(state.health) * tideMultiplier(state.tide.phase) * stressMultiplier(state.stress)
+}
+
+export function growthRates(state: GameState): GrowthRates {
+  const m = growthMultiplier(state)
+  return {
+    coral: BASE_GROWTH.coral * m,
+    algae: BASE_GROWTH.algae * m,
+    plankton: BASE_GROWTH.plankton * m,
+    shelters: BASE_GROWTH.shelters * m,
+  }
+}
+
+export function applyGrowth(state: GameState, dt: number): void {
+  const rates = growthRates(state)
+  state.resources.coral += rates.coral * dt
+  state.resources.algae += rates.algae * dt
+  state.resources.plankton += rates.plankton * dt
+  state.resources.shelters += rates.shelters * dt
+  state.totalEarned += (rates.coral + rates.algae + rates.plankton + rates.shelters) * dt
 }

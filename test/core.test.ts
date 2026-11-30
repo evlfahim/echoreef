@@ -59,3 +59,31 @@ describe('nextRandom', () => {
     }
   })
 })
+
+describe('passive growth', () => {
+  it('grows resources over time', async () => {
+    const { createGame, tick } = await import('../src/core/index')
+    const g = createGame(11)
+    const { state } = tick(g, 10)
+    expect(state.resources.coral).toBeGreaterThan(g.resources.coral)
+    expect(state.resources.algae).toBeGreaterThan(g.resources.algae)
+    expect(state.resources.plankton).toBeGreaterThan(g.resources.plankton)
+    expect(state.totalEarned).toBeGreaterThan(0)
+  })
+
+  it('growth scales with health', async () => {
+    const { createGame, growthMultiplier } = await import('../src/core/index')
+    const g = createGame(1)
+    g.health = 100
+    const full = growthMultiplier(g)
+    g.health = 0
+    const low = growthMultiplier(g)
+    expect(full).toBeGreaterThan(low)
+  })
+
+  it('surge tide reduces growth', async () => {
+    const { createGame, tideMultiplier } = await import('../src/core/index')
+    expect(tideMultiplier('surge')).toBeLessThan(tideMultiplier('low'))
+    expect(tideMultiplier('high')).toBeGreaterThan(tideMultiplier('low'))
+  })
+})
