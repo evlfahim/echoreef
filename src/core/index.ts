@@ -361,13 +361,16 @@ export function applyOffline(prev: GameState, elapsed: number, capSeconds = OFFL
   const startResources = { ...prev.resources }
   const startHealth = prev.health
   const startTotal = prev.totalEarned
-  const startEvents = prev.events.length
+  const startTime = prev.time
   let state = prev
+  const offlineEvents: GameEvent[] = []
   const chunk = 10
   let remaining = timeAdvanced
   while (remaining > 0) {
     const dt = Math.min(chunk, remaining)
-    state = tick(state, dt).state
+    const res = tick(state, dt)
+    state = res.state
+    offlineEvents.push(...res.events)
     remaining -= dt
   }
   const summary: OfflineSummary = {
@@ -382,7 +385,7 @@ export function applyOffline(prev: GameState, elapsed: number, capSeconds = OFFL
     },
     totalEarnedDelta: state.totalEarned - startTotal,
     healthDelta: state.health - startHealth,
-    events: state.events.slice(startEvents),
+    events: offlineEvents.filter(ev => ev.t > startTime && ev.t <= state.time),
   }
   return { state, summary }
 }

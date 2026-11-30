@@ -52,3 +52,26 @@ describe('offline progress', () => {
     expect(a.health).toBeCloseTo(b.health, 10)
   })
 })
+
+describe('offline summary event window', () => {
+  it('captures all events generated during the offline window, not just the capped tail', () => {
+    const s = createGame(42)
+    const { summary } = applyOffline(s, 9 * 3600)
+    expect(summary.capped).toBe(true)
+    expect(summary.events.length).toBeGreaterThan(0)
+    for (const ev of summary.events) {
+      expect(ev.t).toBeGreaterThan(s.time)
+      expect(ev.t).toBeLessThanOrEqual(s.time + summary.timeAdvanced)
+    }
+    // events should be sorted by time
+    const times = summary.events.map(e => e.t)
+    expect([...times].sort((a, b) => a - b)).toEqual(times)
+  })
+
+  it('does not include pre-existing events', () => {
+    let s = createGame(9)
+    s = { ...s, events: [{ t: 0, kind: 'info', message: 'old' }] }
+    const { summary } = applyOffline(s, 30)
+    expect(summary.events.every(e => e.message !== 'old')).toBe(true)
+  })
+})
