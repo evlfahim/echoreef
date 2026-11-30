@@ -40,7 +40,7 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 10. Add seeded balance scenarios and regression checks; npm test
 - [x] 11. Add check script: typecheck + tests + build; npm run check
 - [x] 12. Write README with run/build/test commands and plugin integration notes; npm run build
-- [ ] 13. Fix README plugin example to match actual upgradeCost(def, level) signature (or make upgradeCost accept (state, id))
+- [x] 13. Fix README plugin example to match actual upgradeCost(def, level) signature (or make upgradeCost accept (state, id))
 - [ ] 14. Make offline summary capture events generated during the offline window explicitly (e.g., record events with timestamps and filter by elapsed window) instead of relying on a capped event slice
 - [ ] 15. Add port fallback or clearer error handling for dev/preview server port conflicts
 - [ ] 16. Add a regression test for the offline summary event window and upgradeCost signature

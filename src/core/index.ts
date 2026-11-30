@@ -292,7 +292,18 @@ export interface Bonuses {
   surgeDrainReduction: number // 0..0.8
 }
 
-export function upgradeCost(def: UpgradeDef, level: number): number {
+export function upgradeCost(def: UpgradeDef, level: number): number
+export function upgradeCost(state: GameState, id: UpgradeId): number
+export function upgradeCost(defOrState: UpgradeDef | GameState, levelOrId?: number | UpgradeId): number {
+  if (typeof levelOrId === 'number') {
+    const def = defOrState as UpgradeDef
+    return Math.round(def.baseCost * Math.pow(1.6, levelOrId))
+  }
+  const state = defOrState as GameState
+  const id = levelOrId as UpgradeId
+  const def = UPGRADES.find(u => u.id === id)
+  if (!def) return NaN
+  const level = state.upgrades[id] ?? 0
   return Math.round(def.baseCost * Math.pow(1.6, level))
 }
 

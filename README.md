@@ -42,6 +42,7 @@ let state = createGame(42)
 const { state: next, events } = tick(state, 1.0)
 state = next
 const { state: upgraded, ok } = upgrade(state, 'coral-growth')
+const cost = upgradeCost(state, 'coral-growth') // or upgradeCost(UPGRADES[0], 0)
 const { state: offline, summary } = applyOffline(state, elapsedSeconds)
 const json = serializeGame(state)
 const { ok: valid, state: restored, error } = loadGame(json)
