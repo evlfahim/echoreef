@@ -6,7 +6,8 @@ A browser idle/survival reef-tending game. Tend coral, algae, plankton and shelt
 
 ```bash
 npm install
-npm run dev      # local dev server
+npm run dev      # local dev server (port 5199, auto-falls back to next free port)
+npm run preview  # preview production build (port 4199, same fallback)
 npm test         # run the test suite (Vitest)
 npm run build    # typecheck + production build to dist/
 npm run check    # typecheck + tests + build (full gate)
