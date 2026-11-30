@@ -29,7 +29,7 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 
 ## Steps
 - [x] 1. Set up project: create EchoReef with Vite/TypeScript, add Vitest, npm test, and a failing smoke test
-- [ ] 2. Implement core types and tick loop in src/core with unit tests
+- [x] 2. Implement core types and tick loop in src/core with unit tests
 - [ ] 3. Add reef resources and passive growth rules with tests
 - [ ] 4. Add survival pressure: currents, tides, stress, and reef health with tests
 - [ ] 5. Add upgrades/research and recompute permanent bonuses from levels with tests

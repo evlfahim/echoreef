@@ -1,0 +1,1 @@
+- 2026-11-30 06:57 Step 1 done: Set up EchoReef project: Vite + TypeScript scaffold (vanilla-ts) copied into /work/echoreef, Vitest added, npm test runs and the smoke test fails as intended (createGame not yet exported from src/core/index.ts), npm run build succeeds. Scaffold removed from /tmp.

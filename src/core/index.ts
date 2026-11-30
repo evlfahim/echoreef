@@ -1,1 +1,146 @@
+// EchoReef core: pure, UI-free game logic.
+
 export const ECHOREEF_VERSION = '0.1.0'
+
+export interface ReefResources {
+  coral: number
+  algae: number
+  plankton: number
+  shelters: number
+}
+
+export interface CurrentEvent {
+  active: boolean
+  strength: number
+  remaining: number
+}
+
+export interface TideEvent {
+  phase: 'low' | 'high' | 'surge'
+  remaining: number
+}
+
+export interface GameEvent {
+  t: number
+  kind: 'info' | 'warning' | 'danger'
+  message: string
+}
+
+export interface GameState {
+  version: string
+  time: number
+  seed: number
+  rngState: number
+  resources: ReefResources
+  health: number // 0..100
+  current: CurrentEvent
+  tide: TideEvent
+  stress: number // 0..100
+  events: GameEvent[]
+  totalEarned: number
+}
+
+export interface TickResult {
+  state: GameState
+  events: GameEvent[]
+}
+
+// Deterministic PRNG (mulberry32)
+export function nextRandom(state: GameState): number {
+  state.rngState = (state.rngState + 0x6d2b79f5) >>> 0
+  let t = state.rngState
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+export function createGame(seed = 1): GameState {
+  return {
+    version: ECHOREEF_VERSION,
+    time: 0,
+    seed,
+    rngState: seed >>> 0,
+    resources: { coral: 10, algae: 10, plankton: 10, shelters: 1 },
+    health: 100,
+    current: { active: false, strength: 0, remaining: 0 },
+    tide: { phase: 'low', remaining: 30 },
+    stress: 0,
+    events: [],
+    totalEarned: 0,
+  }
+}
+
+function pushEvent(state: GameState, kind: GameEvent['kind'], message: string) {
+  const ev: GameEvent = { t: state.time, kind, message }
+  state.events.push(ev)
+  if (state.events.length > 100) state.events.splice(0, state.events.length - 100)
+}
+
+// Advance the game by dt seconds. Mutates a shallow copy and returns it.
+export function tick(prev: GameState, dt: number): TickResult {
+  if (dt < 0) throw new Error('dt must be >= 0')
+  const state: GameState = {
+    ...prev,
+    resources: { ...prev.resources },
+    current: { ...prev.current },
+    tide: { ...prev.tide },
+    events: [...prev.events],
+  }
+  const newEvents: GameEvent[] = []
+
+  state.time += dt
+
+  // Tide cycle: low -> high -> surge -> low
+  state.tide.remaining -= dt
+  if (state.tide.remaining <= 0) {
+    const next = state.tide.phase === 'low' ? 'high' : state.tide.phase === 'high' ? 'surge' : 'low'
+    state.tide.phase = next
+    state.tide.remaining = next === 'surge' ? 8 : 30
+    const msg = next === 'surge' ? 'Storm tide surge!' : `Tide shifted to ${next}`
+    const ev = { t: state.time, kind: next === 'surge' ? 'danger' as const : 'info' as const, message: msg }
+    newEvents.push(ev)
+    pushEvent(state, ev.kind, ev.message)
+  }
+
+  // Current surges: random chance while tide is high/surge
+  if (!state.current.active && (state.tide.phase === 'high' || state.tide.phase === 'surge')) {
+    if (nextRandom(state) < 0.002 * dt * 60) {
+      state.current.active = true
+      state.current.strength = 5 + nextRandom(state) * 10
+      state.current.remaining = 6 + nextRandom(state) * 6
+      const ev = { t: state.time, kind: 'warning' as const, message: 'Current surge detected!' }
+      newEvents.push(ev)
+      pushEvent(state, ev.kind, ev.message)
+    }
+  }
+  if (state.current.active) {
+    state.current.remaining -= dt
+    state.stress = Math.min(100, state.stress + state.current.strength * 0.02 * dt)
+    if (state.current.remaining <= 0) {
+      state.current.active = false
+      state.current.strength = 0
+      const ev = { t: state.time, kind: 'info' as const, message: 'Current subsided' }
+      newEvents.push(ev)
+      pushEvent(state, ev.kind, ev.message)
+    }
+  }
+
+  // Stress decays when calm
+  if (!state.current.active) {
+    state.stress = Math.max(0, state.stress - 1.5 * dt)
+  }
+
+  // Health: drains under stress/surge, recovers when calm
+  const drain = state.stress * 0.01 + (state.tide.phase === 'surge' ? 0.6 : 0)
+  const regen = state.stress < 20 && !state.current.active ? 1.2 : 0
+  state.health = Math.max(0, Math.min(100, state.health - drain * dt + regen * dt))
+
+  if (state.health <= 0) {
+    const ev = { t: state.time, kind: 'danger' as const, message: 'Reef critical!' }
+    newEvents.push(ev)
+    pushEvent(state, ev.kind, ev.message)
+    state.health = 0
+  }
+
+  return { state, events: newEvents }
+}
