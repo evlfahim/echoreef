@@ -326,3 +326,52 @@ export function upgrade(prev: GameState, id: UpgradeId): { state: GameState; ok:
   state.events.push(ev)
   return { state, ok: true }
 }
+
+// --- Offline progress (step 6) ---
+
+export const OFFLINE_CAP_SECONDS = 8 * 3600 // 8 hours
+
+export interface OfflineSummary {
+  elapsed: number // requested seconds
+  capped: boolean
+  timeAdvanced: number
+  resourcesGained: ReefResources
+  totalEarnedDelta: number
+  healthDelta: number
+  events: GameEvent[]
+}
+
+// Advance the game for an offline period, capped at OFFLINE_CAP_SECONDS.
+// Returns the new state and an explicit summary of what happened.
+export function applyOffline(prev: GameState, elapsed: number, capSeconds = OFFLINE_CAP_SECONDS): { state: GameState; summary: OfflineSummary } {
+  if (elapsed < 0) throw new Error('elapsed must be >= 0')
+  const capped = elapsed > capSeconds
+  const timeAdvanced = Math.min(elapsed, capSeconds)
+  const startResources = { ...prev.resources }
+  const startHealth = prev.health
+  const startTotal = prev.totalEarned
+  const startEvents = prev.events.length
+  let state = prev
+  const chunk = 10
+  let remaining = timeAdvanced
+  while (remaining > 0) {
+    const dt = Math.min(chunk, remaining)
+    state = tick(state, dt).state
+    remaining -= dt
+  }
+  const summary: OfflineSummary = {
+    elapsed,
+    capped,
+    timeAdvanced,
+    resourcesGained: {
+      coral: state.resources.coral - startResources.coral,
+      algae: state.resources.algae - startResources.algae,
+      plankton: state.resources.plankton - startResources.plankton,
+      shelters: state.resources.shelters - startResources.shelters,
+    },
+    totalEarnedDelta: state.totalEarned - startTotal,
+    healthDelta: state.health - startHealth,
+    events: state.events.slice(startEvents),
+  }
+  return { state, summary }
+}
