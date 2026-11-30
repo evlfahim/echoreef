@@ -38,5 +38,5 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 8. Build DOM HUD and canvas reef view; npm run build
 - [x] 9. Add help/tooltips and event log; npm test
 - [x] 10. Add seeded balance scenarios and regression checks; npm test
-- [ ] 11. Add check script: typecheck + tests + build; npm run check
+- [x] 11. Add check script: typecheck + tests + build; npm run check
 - [ ] 12. Write README with run/build/test commands and plugin integration notes; npm run build

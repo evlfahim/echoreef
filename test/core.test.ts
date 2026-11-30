@@ -82,7 +82,7 @@ describe('passive growth', () => {
   })
 
   it('surge tide reduces growth', async () => {
-    const { createGame, tideMultiplier } = await import('../src/core/index')
+    const { tideMultiplier } = await import('../src/core/index')
     expect(tideMultiplier('surge')).toBeLessThan(tideMultiplier('low'))
     expect(tideMultiplier('high')).toBeGreaterThan(tideMultiplier('low'))
   })
