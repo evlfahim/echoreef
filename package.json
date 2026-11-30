@@ -17,5 +17,10 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^3.0.0"
+  },
+  "main": "./src/plugin.ts",
+  "exports": {
+    ".": "./src/plugin.ts",
+    "./core": "./src/core/index.ts"
   }
 }

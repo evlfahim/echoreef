@@ -39,4 +39,4 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 9. Add help/tooltips and event log; npm test
 - [x] 10. Add seeded balance scenarios and regression checks; npm test
 - [x] 11. Add check script: typecheck + tests + build; npm run check
-- [ ] 12. Write README with run/build/test commands and plugin integration notes; npm run build
+- [x] 12. Write README with run/build/test commands and plugin integration notes; npm run build
