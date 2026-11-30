@@ -38,6 +38,7 @@ export interface GameState {
   stress: number // 0..100
   events: GameEvent[]
   totalEarned: number
+  upgrades: Record<string, number>
 }
 
 export interface TickResult {
@@ -67,6 +68,7 @@ export function createGame(seed = 1): GameState {
     stress: 0,
     events: [],
     totalEarned: 0,
+    upgrades: {},
   }
 }
 
@@ -85,6 +87,7 @@ export function tick(prev: GameState, dt: number): TickResult {
     current: { ...prev.current },
     tide: { ...prev.tide },
     events: [...prev.events],
+    upgrades: { ...prev.upgrades },
   }
   const newEvents: GameEvent[] = []
 
@@ -132,8 +135,10 @@ export function tick(prev: GameState, dt: number): TickResult {
 
   // Health: drains under stress/surge, recovers when calm
   const effStress = totalStress(state)
-  const drain = effStress * 0.01 + (state.tide.phase === 'surge' ? 0.6 : 0)
-  const regen = effStress < 20 && !state.current.active ? 1.2 : 0
+  const b = computeBonuses(state.upgrades)
+  const surgeDrain = state.tide.phase === 'surge' ? 0.6 * (1 - b.surgeDrainReduction) : 0
+  const drain = effStress * 0.01 + surgeDrain
+  const regen = effStress < 20 && !state.current.active ? 1.2 + b.regenBonus : 0
   state.health = Math.max(0, Math.min(100, state.health - drain * dt + regen * dt))
 
   // Passive growth
@@ -185,11 +190,12 @@ export function growthMultiplier(state: GameState): number {
 
 export function growthRates(state: GameState): GrowthRates {
   const m = growthMultiplier(state)
+  const b = computeBonuses(state.upgrades)
   return {
-    coral: BASE_GROWTH.coral * m,
-    algae: BASE_GROWTH.algae * m,
-    plankton: BASE_GROWTH.plankton * m,
-    shelters: BASE_GROWTH.shelters * m,
+    coral: BASE_GROWTH.coral * m * b.growthMult.coral,
+    algae: BASE_GROWTH.algae * m * b.growthMult.algae,
+    plankton: BASE_GROWTH.plankton * m * b.growthMult.plankton,
+    shelters: BASE_GROWTH.shelters * m * b.growthMult.shelters,
   }
 }
 
@@ -218,7 +224,8 @@ export function environmentalStress(state: GameState): number {
 
 // Total stress = environmental + current-driven
 export function totalStress(state: GameState): number {
-  return Math.min(100, state.stress + environmentalStress(state))
+  const b = computeBonuses(state.upgrades)
+  return Math.min(100, (state.stress + environmentalStress(state)) * (1 - b.stressReduction))
 }
 
 // Health status band
@@ -252,6 +259,70 @@ export function braceShelters(prev: GameState): { state: GameState; ok: boolean;
   state.resources.algae -= cost
   state.health = Math.min(100, state.health + 5)
   const ev = { t: state.time, kind: 'info' as const, message: 'Shelters braced!' }
+  state.events.push(ev)
+  return { state, ok: true }
+}
+
+// --- Upgrades / research (step 5) ---
+
+export type UpgradeId = 'coral-growth' | 'algae-growth' | 'plankton-growth' | 'shelter-growth' | 'health-regen' | 'stress-resist' | 'surge-brace'
+
+export interface UpgradeDef {
+  id: UpgradeId
+  name: string
+  description: string
+  baseCost: number
+  maxLevel: number
+}
+
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'coral-growth', name: 'Coral Cultivation', description: '+12% coral growth per level', baseCost: 25, maxLevel: 10 },
+  { id: 'algae-growth', name: 'Algae Harvest', description: '+12% algae growth per level', baseCost: 25, maxLevel: 10 },
+  { id: 'plankton-growth', name: 'Plankton Bloom', description: '+12% plankton growth per level', baseCost: 25, maxLevel: 10 },
+  { id: 'shelter-growth', name: 'Shelter Masonry', description: '+15% shelter growth per level', baseCost: 40, maxLevel: 8 },
+  { id: 'health-regen', name: 'Reef Vitality', description: '+0.35 health regen per second per level', baseCost: 30, maxLevel: 8 },
+  { id: 'stress-resist', name: 'Calm Currents', description: '-6% total stress per level (multiplicative)', baseCost: 35, maxLevel: 8 },
+  { id: 'surge-brace', name: 'Storm Bracing', description: '-10% surge health drain per level', baseCost: 30, maxLevel: 8 },
+]
+
+export interface Bonuses {
+  growthMult: GrowthRates
+  regenBonus: number
+  stressReduction: number // 0..0.5
+  surgeDrainReduction: number // 0..0.8
+}
+
+export function upgradeCost(def: UpgradeDef, level: number): number {
+  return Math.round(def.baseCost * Math.pow(1.6, level))
+}
+
+// Recompute permanent bonuses from levels (pure)
+export function computeBonuses(upgrades: Record<string, number>): Bonuses {
+  const lvl = (id: UpgradeId) => Math.max(0, Math.floor(upgrades[id] ?? 0))
+  return {
+    growthMult: {
+      coral: 1 + 0.12 * lvl('coral-growth'),
+      algae: 1 + 0.12 * lvl('algae-growth'),
+      plankton: 1 + 0.12 * lvl('plankton-growth'),
+      shelters: 1 + 0.15 * lvl('shelter-growth'),
+    },
+    regenBonus: 0.35 * lvl('health-regen'),
+    stressReduction: Math.min(0.5, 1 - Math.pow(0.94, lvl('stress-resist'))),
+    surgeDrainReduction: Math.min(0.8, 1 - Math.pow(0.9, lvl('surge-brace'))),
+  }
+}
+
+export function upgrade(prev: GameState, id: UpgradeId): { state: GameState; ok: boolean; reason?: string } {
+  const def = UPGRADES.find(u => u.id === id)
+  if (!def) return { state: prev, ok: false, reason: 'unknown-upgrade' }
+  const level = prev.upgrades[id] ?? 0
+  if (level >= def.maxLevel) return { state: prev, ok: false, reason: 'max-level' }
+  const cost = upgradeCost(def, level)
+  if (prev.resources.coral < cost) return { state: prev, ok: false, reason: 'not-enough-coral' }
+  const state: GameState = { ...prev, resources: { ...prev.resources }, upgrades: { ...prev.upgrades }, events: [...prev.events] }
+  state.resources.coral -= cost
+  state.upgrades[id] = level + 1
+  const ev = { t: state.time, kind: 'info' as const, message: `Upgraded ${def.name} to level ${level + 1}` }
   state.events.push(ev)
   return { state, ok: true }
 }

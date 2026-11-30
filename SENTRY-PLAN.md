@@ -32,7 +32,7 @@ Keep src/core pure and UI-free; expose an ESM plugin entry (createGame, tick, up
 - [x] 2. Implement core types and tick loop in src/core with unit tests
 - [x] 3. Add reef resources and passive growth rules with tests
 - [x] 4. Add survival pressure: currents, tides, stress, and reef health with tests
-- [ ] 5. Add upgrades/research and recompute permanent bonuses from levels with tests
+- [x] 5. Add upgrades/research and recompute permanent bonuses from levels with tests
 - [ ] 6. Add offline progress with cap and summary with tests
 - [ ] 7. Add save/load schema validation and corrupt-save rejection with tests
 - [ ] 8. Build DOM HUD and canvas reef view; npm run build
